@@ -1,9 +1,16 @@
-"""Associação de execuções e consultas por identidade da análise."""
+"""Associação de execuções e re-exports das consultas por janela de QualityAnalysis."""
 
 from django.db.models import Q
 from django.utils import timezone
 
-from math_model.models import QualityAnalysis
+from releases.aq_window import (  # noqa: F401
+    filter_release_analyses,
+    filter_release_window,
+    get_latest_release_analyses,
+    get_release_analyses,
+    get_release_analyses_history,
+    latest_analysis_records,
+)
 from releases.models import Release
 from utils.exceptions import CalculateModelException
 
@@ -18,25 +25,3 @@ def resolve_active_release(repository, at=None):
     if len(releases) > 1:
         raise CalculateModelException("Mais de uma release ativa para este repositório.")
     return releases[0] if releases else None
-
-
-def get_latest_release_analyses(release, repository_ids):
-    return (
-        QualityAnalysis.objects.filter(release=release, repository_id__in=repository_ids)
-        .order_by("repository_id", "-created_at", "-id")
-        .distinct("repository_id")
-    )
-
-
-def get_release_analyses_history(release, repository_ids):
-    return QualityAnalysis.objects.filter(release=release, repository_id__in=repository_ids).order_by(
-        "created_at", "id"
-    )
-
-
-def filter_release_analyses(queryset, release):
-    return queryset.filter(analysis__release=release)
-
-
-def latest_analysis_records(queryset, release, repository_ids):
-    return queryset.filter(analysis_id__in=get_latest_release_analyses(release, repository_ids).values("id"))
