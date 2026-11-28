@@ -3,7 +3,7 @@ import logging
 import numpy as np
 from core.transformations import diff, norm_diff
 from django.db.models import QuerySet
-from releases.analyses import latest_analysis_records
+from releases.analysis_window import latest_analysis_records
 
 from characteristics.models import CalculatedCharacteristic
 from releases.models import Release

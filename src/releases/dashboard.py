@@ -19,7 +19,7 @@ from releases.entity_analysis import (
     unique_by_key,
 )
 from releases.models import Release
-from releases.analyses import filter_release_analyses, latest_analysis_records
+from releases.analysis_window import filter_release_analyses, latest_analysis_records
 from tsqmi.models import TSQMI
 
 TOTALS = {

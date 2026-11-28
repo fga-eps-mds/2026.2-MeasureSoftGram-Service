@@ -6,17 +6,16 @@ from django.utils import timezone
 from characteristics.models import CalculatedCharacteristic
 from math_model.models import QualityAnalysis
 from math_model.tests import test_quality_analysis_model as fixtures
-from releases.analyses import get_latest_release_analyses, get_release_analyses_history
+from releases.analysis_window import get_latest_release_analyses, get_release_analyses_history
 from releases.service import get_accomplished_values
 
 
 class ReleaseAnalysisTest(fixtures.QualityAnalysisModelTest):
     def test_partial_latest_analysis_does_not_borrow_previous_values(self):
-        old = QualityAnalysis.objects.create(repository=self.repository, release=self.release)
+        old = QualityAnalysis.objects.create(repository=self.repository)
         self._create_five_layers(old)
         newest = QualityAnalysis.objects.create(
             repository=self.repository,
-            release=self.release,
             is_partial=True,
             created_at=old.created_at + timedelta(seconds=1),
         )

@@ -420,14 +420,14 @@ class ReleaseEndpointsTestCase(APITestCaseExpanded):
         maintainability = SupportedCharacteristic.objects.filter(key="maintainability").first()
 
         CalculatedCharacteristic.objects.create(
-            analysis=create_test_analysis(repository, None, release_id=999),
+            analysis=create_test_analysis(repository, None),
             characteristic=reliability,
             repository=repository,
             value=1,
         )
 
         CalculatedCharacteristic.objects.create(
-            analysis=create_test_analysis(repository, None, release_id=999),
+            analysis=create_test_analysis(repository, None),
             characteristic=maintainability,
             repository=repository,
             value=1,
@@ -484,14 +484,14 @@ class ReleaseEndpointsTestCase(APITestCaseExpanded):
         )
 
         CalculatedCharacteristic.objects.create(
-            analysis=create_test_analysis(repository1, None, release_id=999),
+            analysis=create_test_analysis(repository1, None),
             characteristic=reliability,
             repository=repository1,
             value=1,
         )
 
         CalculatedCharacteristic.objects.create(
-            analysis=create_test_analysis(repository1, None, release_id=999),
+            analysis=create_test_analysis(repository1, None),
             characteristic=maintainability,
             repository=repository1,
             value=1,
@@ -533,7 +533,7 @@ class ReleaseEndpointsTestCase(APITestCaseExpanded):
         repository = Repository.objects.create(name="Repositorio", key="repo-meta-zero", product=self.product)
         for key in ("reliability", "maintainability"):
             CalculatedCharacteristic.objects.create(
-                analysis=create_test_analysis(repository, None, release_id=998),
+                analysis=create_test_analysis(repository, None),
                 characteristic=SupportedCharacteristic.objects.get(key=key),
                 repository=repository,
                 value=0.5,
@@ -571,20 +571,20 @@ class ReleaseEndpointsTestCase(APITestCaseExpanded):
 
         # (repository, release, characteristic) é único: um cálculo por característica
         CalculatedCharacteristic.objects.create(
-            analysis=create_test_analysis(repository, None, release_id=999),
+            analysis=create_test_analysis(repository, None),
             characteristic=reliability,
             repository=repository,
             value=0.4,
         )
         CalculatedCharacteristic.objects.create(
-            analysis=create_test_analysis(repository, None, release_id=999),
+            analysis=create_test_analysis(repository, None),
             characteristic=maintainability,
             repository=repository,
             value=0.6,
         )
         if security:
             CalculatedCharacteristic.objects.create(
-                analysis=create_test_analysis(repository, None, release_id=999),
+                analysis=create_test_analysis(repository, None),
                 characteristic=security,
                 repository=repository,
                 value=0.9,

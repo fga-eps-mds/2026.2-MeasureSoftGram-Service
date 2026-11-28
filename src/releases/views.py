@@ -8,7 +8,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from releases.analyses import latest_analysis_records
+from releases.analysis_window import latest_analysis_records
 
 from characteristics.models import CalculatedCharacteristic
 from entity_trees.services import resolve_release_configuration

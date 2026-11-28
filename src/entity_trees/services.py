@@ -34,7 +34,7 @@ def resolve_release_configuration(
     """
     if release is not None:
         from math_model.models import QualityAnalysis
-        from releases.aq_window import filter_release_window
+        from releases.analysis_window import filter_release_window
 
         analysis = (
             filter_release_window(
