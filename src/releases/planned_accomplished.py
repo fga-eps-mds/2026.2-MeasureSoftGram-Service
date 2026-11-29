@@ -73,17 +73,17 @@ def get_process_calculated_characteristics_to_list(
             "value": characteristic_value,
         }
 
-        isRepositoryInserted = False
+        is_repository_inserted = False
 
         for repository in accomplished:
             if repository["repository_name"] == repository_name:
-                isRepositoryInserted = True
+                is_repository_inserted = True
                 if all(
                     characteristic["name"] != characteristic_name for characteristic in repository["characteristics"]
                 ):
                     repository["characteristics"].append(characteristic)
 
-        if not isRepositoryInserted:
+        if not is_repository_inserted:
             accomplished.append(
                 {
                     "repository_name": repository_name,

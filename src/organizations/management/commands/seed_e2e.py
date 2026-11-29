@@ -123,7 +123,7 @@ class Command(BaseCommand):
         )
         return repository
 
-    def create_analyses(self, repository, release):
+    def create_analyses(self, repository):
         repository.quality_analyses.all().delete()
         dates = analysis_dates()
         analyses = {
