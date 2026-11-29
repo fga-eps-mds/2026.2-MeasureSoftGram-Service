@@ -129,7 +129,6 @@ class Command(BaseCommand):
         analyses = {
             date: QualityAnalysis.objects.create(
                 repository=repository,
-                release=release,
                 created_at=date,
                 release_configuration=repository.product.release_configuration.first(),
             )
