@@ -46,6 +46,7 @@ from releases.service import (
     calculate_diff,
     get_accomplished_values,
     get_arrays_diff,
+    get_next_release_start_at,
     get_norm_diff,
     get_planned_values,
     get_process_calculated_characteristics,
@@ -72,6 +73,17 @@ class ReleaseModelViewSet(UserScopedMixin, viewsets.ModelViewSet):
             Release.objects.filter(product=product)
             .select_related("goal", "created_by")
             .prefetch_related(Prefetch("repositories", queryset=visible))
+        )
+
+    @action(detail=False, methods=["get"], url_path="next-start-date")
+    def next_start_date(self, request, *args, **kwargs):
+        product = self.get_product()
+        next_start = get_next_release_start_at(product)
+        return Response(
+            {
+                "next_start_at": next_start.isoformat() if next_start is not None else None,
+                "has_previous_release": next_start is not None,
+            }
         )
 
     @action(detail=False, methods=["get"], url_path="is-valid")

@@ -1,9 +1,17 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from accounts.models import CustomUser
 from goals.models import Goal
 from organizations.models import Product, Repository
 from releases.models import Release
+from releases.service import get_next_release_start_at
+
+
+def _to_local_date(value):
+    if timezone.is_aware(value):
+        return timezone.localdate(value)
+    return value.date()
 
 
 class ReleaseSerializer(serializers.ModelSerializer):
@@ -28,6 +36,9 @@ class ReleaseSerializer(serializers.ModelSerializer):
             "repositories_ids",
         )
         read_only_fields = ("created_by", "product")
+        extra_kwargs = {
+            "start_at": {"required": False},
+        }
 
     def verify_fields_releases(self, releases, date_start, date_end, release_name):
         if date_start > date_end:
@@ -49,6 +60,15 @@ class ReleaseSerializer(serializers.ModelSerializer):
         else:
             product = Product.objects.get(id=view.kwargs["product_pk"])
 
+        expected_start = get_next_release_start_at(product)
+        provided_start = validated_data.get("start_at")
+
+        if expected_start is None:
+            if provided_start is None:
+                raise serializers.ValidationError({"start_at": ["This field is required."]})
+        elif provided_start is None:
+            validated_data["start_at"] = expected_start
+
         release = Release.objects.all().filter(product=product)
         self.verify_fields_releases(
             release,
@@ -56,6 +76,11 @@ class ReleaseSerializer(serializers.ModelSerializer):
             validated_data["end_at"],
             validated_data["release_name"],
         )
+
+        if expected_start is not None and _to_local_date(validated_data["start_at"]) != _to_local_date(expected_start):
+            raise serializers.ValidationError(
+                {"message": "The start date must be the day after the previous release end date"}
+            )
 
         validated_data["created_by"] = CustomUser.objects.get(id=view.request.user.id)
         validated_data["product"] = product

@@ -10,6 +10,8 @@ Arquitetura da associação Release <-> QualityAnalysis (AQ):
   ficam em `releases.planned_accomplished` (re-exportados aqui por compatibilidade).
 """
 
+from datetime import timedelta
+
 from releases.models import Release
 from releases.planned_accomplished import (  # noqa: F401
     _accomplished_vector,
@@ -23,6 +25,24 @@ from releases.planned_accomplished import (  # noqa: F401
     get_process_calculated_characteristics,
     get_process_calculated_characteristics_to_list,
 )
+
+
+def get_next_release_start_at(product):
+    """
+    Retorna a data de início esperada para a próxima Release do produto.
+
+    Quando já existe ao menos uma release cadastrada, a próxima deve iniciar
+    exatamente no dia seguinte ao término (`end_at + 1 dia`) da release mais
+    recente (ordenada por `-end_at`, `-id`), mantendo uma linha do tempo
+    contínua sem lacunas.
+
+    :param product: Instância de `Product`.
+    :return: `datetime` com o `start_at` esperado ou `None` se não houver releases.
+    """
+    last_release = Release.objects.filter(product=product).order_by("-end_at", "-id").first()
+    if last_release is None:
+        return None
+    return last_release.end_at + timedelta(days=1)
 
 
 def update_release_end_at(release_id: int, new_end_at):
