@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
+from characteristics.models import CalculatedCharacteristic, SupportedCharacteristic
 from goals.models import Goal
 from math_model.models import QualityAnalysis
 from releases.analysis_window import get_latest_release_analyses, get_release_analyses
@@ -28,6 +29,103 @@ class ReleaseAnalysisWindowAndTimelineTestCase(APITestCaseExpanded):
             data={"reliability": 70, "maintainability": 70},
         )
         self.url_default = f"/api/v1/organizations/{self.org.id}/products/{self.product.id}/release/"
+
+    def create_release(self, name="R1", start="2026-06-01", end="2026-06-10"):
+        response = self.client.post(
+            self.url_default,
+            {
+                "release_name": name,
+                "start_at": start,
+                "end_at": end,
+                "goal": self.goal.id,
+                "repositories_ids": [self.repository.id],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.json())
+        return Release.objects.get(pk=response.json()["id"])
+
+    def test_legacy_endpoints_only_include_repositories_selected_for_release(self):
+        release = self.create_release()
+        other = self.get_repository(self.product, name="Excluded repository")
+        at = timezone.make_aware(datetime(2026, 6, 5, 12))
+        for repository in (self.repository, other):
+            analysis = QualityAnalysis.objects.create(repository=repository, created_at=at)
+            for key in ("reliability", "maintainability"):
+                CalculatedCharacteristic.objects.create(
+                    repository=repository,
+                    analysis=analysis,
+                    created_at=at,
+                    characteristic=SupportedCharacteristic.objects.get(key=key),
+                    value=0.5,
+                )
+        for explicit_selection in (True, False):
+            if not explicit_selection:
+                release.repositories.clear()
+            expected = {self.repository.name} if explicit_selection else {self.repository.name, other.name}
+            with self.subTest(explicit_selection=explicit_selection):
+                data = self.client.get(f"{self.url_default}{release.pk}/analysis_data/")
+                self.assertEqual(data.status_code, 200)
+                self.assertEqual({row["repository_name"] for row in data.json()["accomplished"]}, expected)
+                legacy = self.client.get(f"{self.url_default}{release.pk}/planeed-x-accomplished/")
+                self.assertEqual(legacy.status_code, 200)
+                self.assertEqual(set(legacy.json()["accomplished"]), expected)
+
+    def test_end_at_update_rejects_invalid_dates_without_changing_release(self):
+        release = self.create_release()
+        for end in ("2026-05-31", "not-a-date", "2026-02-30"):
+            with self.subTest(end=end):
+                response = self.client.put(
+                    f"{self.url_default}{release.pk}/update-end-at/",
+                    {"end_at": end},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.json())
+                release.refresh_from_db()
+                self.assertEqual(timezone.localdate(release.end_at).isoformat(), "2026-06-10")
+
+    def test_end_at_update_cannot_overlap_or_leave_gap_before_next_release(self):
+        first = self.create_release()
+        self.create_release("R2", "2026-06-11", "2026-06-20")
+        for end in ("2026-06-09", "2026-06-11"):
+            with self.subTest(end=end):
+                response = self.client.put(
+                    f"{self.url_default}{first.pk}/update-end-at/",
+                    {"end_at": end},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.json())
+                first.refresh_from_db()
+                self.assertEqual(timezone.localdate(first.end_at).isoformat(), "2026-06-10")
+
+    def test_last_release_can_extend_and_shrink_to_single_day(self):
+        release = self.create_release()
+        for end in ("2026-06-15", "2026-06-01"):
+            with self.subTest(end=end):
+                response = self.client.put(
+                    f"{self.url_default}{release.pk}/update-end-at/",
+                    {"end_at": end},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 200, response.json())
+                release.refresh_from_db()
+                self.assertEqual(timezone.localdate(release.end_at).isoformat(), end)
+
+    def test_patch_preserves_timeline_and_allows_metadata_updates(self):
+        release = self.create_release()
+        self.create_release("R2", "2026-06-11", "2026-06-20")
+        for payload in ({"start_at": "2026-06-02"}, {"end_at": "2026-06-12"}):
+            with self.subTest(payload=payload):
+                response = self.client.patch(f"{self.url_default}{release.pk}/", payload, format="json")
+                self.assertEqual(response.status_code, 400, response.json())
+        response = self.client.patch(
+            f"{self.url_default}{release.pk}/",
+            {"description": "Updated description"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.json())
+        release.refresh_from_db()
+        self.assertEqual(release.description, "Updated description")
 
     def test_release_window_uses_inclusive_days_and_updates_dynamically_with_end_at(self):
         tz = timezone.get_current_timezone()

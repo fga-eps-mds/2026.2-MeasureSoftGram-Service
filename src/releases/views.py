@@ -27,6 +27,7 @@ from releases.entity_analysis import (
     MetricWithoutRepositoryValue,
     get_entity_analysis,
     get_entity_catalog,
+    get_release_repositories,
 )
 from releases.entity_matrix import MATRIX_LEVELS, get_entity_matrix
 from releases.models import Release
@@ -153,7 +154,10 @@ class ReleaseModelViewSet(UserScopedMixin, viewsets.ModelViewSet):
         release = self.get_queryset().filter(id=id).first()
         if release is None:
             return Response({"detail": RELEASE_NOT_FOUND}, status=404)
-        visible_ids = list(self.get_visible_repositories(release.product).values_list("id", flat=True))
+        visible_ids = [
+            repository.id
+            for repository in get_release_repositories(release, self.get_visible_repositories(release.product))
+        ]
         result_calculated = latest_analysis_records(
             CalculatedCharacteristic.objects.filter(repository_id__in=visible_ids), release, visible_ids
         )
@@ -191,7 +195,10 @@ class ReleaseModelViewSet(UserScopedMixin, viewsets.ModelViewSet):
         if release is None:
             return Response({"detail": RELEASE_NOT_FOUND}, status=404)
 
-        repositories_ids = list(self.get_visible_repositories(release.product).values_list("id", flat=True))
+        repositories_ids = [
+            repository.id
+            for repository in get_release_repositories(release, self.get_visible_repositories(release.product))
+        ]
 
         serialized_release = ReleaseAllSerializer(release).data
         planned_values = get_planned_values(release)

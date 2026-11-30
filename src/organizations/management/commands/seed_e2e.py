@@ -84,8 +84,8 @@ class Command(BaseCommand):
 
         user = self.create_user()
         repository = self.create_repository(user)
-        release = self.create_release(repository, user)
-        self.create_analyses(repository, release)
+        self.create_release(repository, user)
+        self.create_analyses(repository)
 
         username = e2e_credentials()[0]
         self.stdout.write(

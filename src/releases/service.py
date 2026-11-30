@@ -12,6 +12,11 @@ Arquitetura da associação Release <-> QualityAnalysis (AQ):
 
 from datetime import timedelta
 
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
+
+from organizations.models import Product
 from releases.models import Release
 from releases.planned_accomplished import (  # noqa: F401
     _accomplished_vector,
@@ -45,6 +50,32 @@ def get_next_release_start_at(product):
     return last_release.end_at + timedelta(days=1)
 
 
+def validate_release_end_at(release: Release, new_end_at):
+    """Valida a data local sem deslocar o início das releases seguintes.
+
+    A última release pode ser encurtada ou estendida até seu próprio início.
+    Havendo uma sucessora, o fim deve continuar na véspera do início dela:
+    sobreposição faria uma AQ aparecer em duas releases, e lacuna a excluiria
+    da linha do tempo. Quem grava deve manter o lock do produto até o commit.
+    """
+    end_at = serializers.DateTimeField().run_validation(new_end_at)
+    end_day = timezone.localdate(end_at)
+    if end_day < timezone.localdate(release.start_at):
+        raise serializers.ValidationError({"end_at": ["The end date must not be before the start date."]})
+    successor = (
+        Release.objects.filter(product_id=release.product_id, start_at__gt=release.start_at)
+        .exclude(pk=release.pk)
+        .order_by("start_at", "id")
+        .first()
+    )
+    if successor is not None and end_day != timezone.localdate(successor.start_at) - timedelta(days=1):
+        raise serializers.ValidationError(
+            {"end_at": ["The end date must be the day before the next release start date."]}
+        )
+    return end_at
+
+
+@transaction.atomic
 def update_release_end_at(release_id: int, new_end_at):
     """
     Atualiza o campo `end_at` de uma Release.
@@ -57,8 +88,12 @@ def update_release_end_at(release_id: int, new_end_at):
     :param new_end_at: Novo valor para o campo `end_at`.
     :return: A Release atualizada.
     """
+    product_id = Release.objects.values_list("product_id", flat=True).get(id=release_id)
+    # Mesmo lock da criação: duas escritas não podem validar a mesma timeline
+    # antiga e persistir janelas conflitantes.
+    Product.objects.select_for_update().get(pk=product_id)
     release = Release.objects.get(id=release_id)
-    release.end_at = new_end_at
-    release.save()
+    release.end_at = validate_release_end_at(release, new_end_at)
+    release.save(update_fields=["end_at"])
 
     return release

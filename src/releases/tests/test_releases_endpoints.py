@@ -620,7 +620,7 @@ class ReleaseEndpointsTestCase(APITestCaseExpanded):
             goal=self.goal,
         )
 
-        data = {"end_at": "2024-02-05T23:59:59Z"}
+        data = {"end_at": (date.today() + timedelta(days=4)).isoformat()}
 
         response = self.client.put(
             path=f"{self.url_default}999/update-end-at/",
