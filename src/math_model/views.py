@@ -29,6 +29,8 @@ class CalculateMathModelViewSet(
         services = MathModelServices(repository, product)
 
         release_configuration = product.release_configuration.first()
+        if release_configuration is None:
+            return Response({"error": "Produto sem configuração do modelo."}, status=status.HTTP_400_BAD_REQUEST)
         config_serializer = ReleaseConfigurationSerializer(release_configuration)
         char_keys, subchar_keys, measure_keys = parse_release_configuration(
             config_serializer.data,

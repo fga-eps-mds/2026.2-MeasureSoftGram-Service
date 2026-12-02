@@ -33,7 +33,7 @@ class SupportedSubCharacteristic(models.Model):
         Sobrescreve o método save para validar se o campo `key` é valido
         """
         if not self.key:
-            self.key = utils.namefy(self.name)
+            self.key = utils.keyfy(self.name)
         super().save(*args, **kwargs)
 
     def get_latest_subcharacteristic_value(self) -> Union[float, None]:
@@ -132,6 +132,4 @@ class CalculatedSubCharacteristic(models.Model):
         to="math_model.QualityAnalysis",
         related_name="calculated_subcharacteristics",
         on_delete=models.CASCADE,
-        null=True,
-        blank=True,
     )
