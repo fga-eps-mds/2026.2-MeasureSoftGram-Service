@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -22,6 +24,7 @@ class ReleaseSerializer(serializers.ModelSerializer):
         many=True,
         required=True,
     )
+    close_active_release = serializers.BooleanField(required=False, default=False, write_only=True)
 
     class Meta:
         model = Release
@@ -35,6 +38,7 @@ class ReleaseSerializer(serializers.ModelSerializer):
             "goal",
             "description",
             "repositories_ids",
+            "close_active_release",
         )
         read_only_fields = ("created_by", "product")
         extra_kwargs = {
@@ -61,6 +65,32 @@ class ReleaseSerializer(serializers.ModelSerializer):
             if release_name == release.release_name:
                 raise serializers.ValidationError({"message": "The release name must be unique"})
 
+    def _close_active_release_for_today(self, product):
+        today = timezone.localdate()
+        tz = timezone.get_current_timezone()
+        latest_release = Release.objects.select_for_update().filter(product=product).order_by("-end_at", "-id").first()
+        if latest_release is None:
+            return None
+
+        latest_start = _to_local_date(latest_release.start_at)
+        latest_end = _to_local_date(latest_release.end_at)
+
+        if latest_start > today:
+            raise serializers.ValidationError({"message": "Não é possível encerrar uma release futura."})
+
+        if latest_start <= today <= latest_end:
+            if latest_start >= today:
+                raise serializers.ValidationError(
+                    {"message": "Não é possível encerrar uma release iniciada hoje para criar uma nova release."}
+                )
+
+            yesterday = today - timedelta(days=1)
+            latest_release.end_at = timezone.make_aware(datetime.combine(yesterday, datetime.min.time()), tz)
+            latest_release.save(update_fields=["end_at"])
+            return timezone.make_aware(datetime.combine(today, datetime.min.time()), tz)
+
+        return None
+
     @transaction.atomic
     def create(self, validated_data):
         view = self.context["view"]
@@ -70,6 +100,12 @@ class ReleaseSerializer(serializers.ModelSerializer):
             product = Product.objects.get(id=view.kwargs["product_pk"])
 
         Product.objects.select_for_update().get(pk=product.pk)
+        close_active_release = validated_data.pop("close_active_release", False)
+        if close_active_release:
+            today_start = self._close_active_release_for_today(product)
+            if today_start is not None and validated_data.get("start_at") is None:
+                validated_data["start_at"] = today_start
+
         expected_start = get_next_release_start_at(product)
         provided_start = validated_data.get("start_at")
 
