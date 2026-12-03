@@ -42,14 +42,21 @@ class ReleaseSerializer(serializers.ModelSerializer):
         }
 
     def verify_fields_releases(self, releases, date_start, date_end, release_name):
-        if date_start > date_end:
+        start_date = _to_local_date(date_start)
+        end_date = _to_local_date(date_end)
+
+        if start_date > end_date:
             raise serializers.ValidationError({"message": "The start date must be less than the end date"})
 
         for release in releases:
-            if date_start >= release.start_at and date_start <= release.end_at:
+            rel_start = _to_local_date(release.start_at)
+            rel_end = _to_local_date(release.end_at)
+            if rel_start <= start_date <= rel_end:
                 raise serializers.ValidationError(
                     {"message": "The start date must be greater than the start date of the previous release"}
                 )
+            if start_date <= rel_end and end_date >= rel_start:
+                raise serializers.ValidationError({"message": "Release dates overlap with an existing release"})
 
             if release_name == release.release_name:
                 raise serializers.ValidationError({"message": "The release name must be unique"})
